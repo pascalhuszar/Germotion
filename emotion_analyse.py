@@ -1,6 +1,6 @@
 import string
 from enum import Enum
-from nltk.data import load
+from nltk.picklesec import AllowlistUnpickler
 from nltk.tokenize.treebank import TreebankWordTokenizer
 from pathlib import Path
 from collections import defaultdict
@@ -11,6 +11,28 @@ from collections import defaultdict
 
 # Constants
 datafolder = Path('data/')
+
+# Globals referenced by data/german.pickle. Since nltk 3.10 nltk.data.load()
+# rejects every pickled global, so the tokenizer is loaded through the
+# allowlisting unpickler, which only reconstructs these known classes.
+_TOKENIZER_GLOBALS = [
+    ('builtins', 'int'),
+    ('builtins', 'set'),
+    ('collections', 'defaultdict'),
+    ('nltk.tokenize.punkt', 'PunktLanguageVars'),
+    ('nltk.tokenize.punkt', 'PunktParameters'),
+    ('nltk.tokenize.punkt', 'PunktSentenceTokenizer'),
+    ('nltk.tokenize.punkt', 'PunktToken'),
+]
+_tokenizer = None
+
+
+def load_tokenizer():
+    global _tokenizer
+    if _tokenizer is None:
+        with open(datafolder / 'german.pickle', 'rb') as f:
+            _tokenizer = AllowlistUnpickler(f, allowed_globals=_TOKENIZER_GLOBALS).load()
+    return _tokenizer
 
 
 class emotions(Enum):
@@ -24,7 +46,7 @@ class emotions(Enum):
 
 
 def treebank_tokenizer(sentence):
-    tokenizer = load('data/german.pickle')
+    tokenizer = load_tokenizer()
     treebank_word_tokenize = TreebankWordTokenizer().tokenize
     tokens = []
     for s in tokenizer.tokenize(sentence):
